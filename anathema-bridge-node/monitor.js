@@ -23,6 +23,21 @@ const BRIDGE_PATTERNS = [/Bridge WebSocket error/, /Reconnecting to bridge/, /Br
 // the player's name instead, so this stays console-only.
 const CONSOLE_SAY_PATTERN = /INFO\]: (?:\[Not Secure\] )?\[Server\] (.+)$/;
 
+// Console lines containing @Moderator ping the Discord moderator role, e.g. an
+// anti-cheat warning about a joining player. Matching is case-insensitive.
+const MODERATOR_PATTERN = /@Moderator\b/i;
+const MODERATOR_MENTION = /@Moderator\b/gi;
+
+function mentionsModerator(text) {
+  return MODERATOR_PATTERN.test(String(text ?? ''));
+}
+
+function withModeratorMention(text, roleId) {
+  const value = String(text ?? '');
+  if (!roleId || !mentionsModerator(value)) return value;
+  return value.replace(MODERATOR_MENTION, `<@&${roleId}>`);
+}
+
 const MAX_ALERTS_PER_WINDOW = 5;
 const ALERT_WINDOW_MS = 10 * 60 * 1000;
 
@@ -132,9 +147,25 @@ function createMonitor({ api, notify, onConsoleSay, onStateChange, pollSeconds =
         }
       }
 
+      // Any console line containing @Moderator goes to the alerts channel as a
+      // plain line so the Discord role mention can ping; the alert budget does
+      // not suppress these. Console `say` lines already went to chat above.
+      const moderatorLines = fresh.filter(
+        line =>
+          mentionsModerator(line) &&
+          !BRIDGE_PATTERNS.some(pattern => pattern.test(line)) &&
+          !CONSOLE_SAY_PATTERN.test(line),
+      );
+      for (const line of moderatorLines) {
+        await notify(`Console: ${truncate(line, 400)}`, { moderator: true });
+      }
+
       const bridgeLines = fresh.filter(line => BRIDGE_PATTERNS.some(pattern => pattern.test(line)));
       const errorLines = fresh.filter(
-        line => ERROR_PATTERNS.some(pattern => pattern.test(line)) && !BRIDGE_PATTERNS.some(pattern => pattern.test(line)),
+        line =>
+          !mentionsModerator(line) &&
+          ERROR_PATTERNS.some(pattern => pattern.test(line)) &&
+          !BRIDGE_PATTERNS.some(pattern => pattern.test(line)),
       );
 
       // One summary per poll: a reconnect storm should not be a wall of messages.
@@ -189,4 +220,4 @@ function truncate(value, max) {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
-module.exports = { createMonitor, newLinesSince, clean };
+module.exports = { createMonitor, newLinesSince, clean, mentionsModerator, withModeratorMention };

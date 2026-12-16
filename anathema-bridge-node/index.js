@@ -7,7 +7,7 @@ const { Client, GatewayIntentBits, Events, Partials } = require('discord.js');
 const { WebSocketServer, WebSocket } = require('ws');
 const { createValourIngress } = require('./valourIngress');
 const { BisectApi } = require('./bisect');
-const { createMonitor } = require('./monitor');
+const { createMonitor, withModeratorMention } = require('./monitor');
 const { createControl } = require('./control');
 const slash = require('./slash');
 
@@ -66,6 +66,7 @@ function loadConfig() {
     discordBotToken: required('discord.botToken', discord.botToken),
     discordChannelId: required('discord.targetChannelId', discord.targetChannelId),
     discordBotId: discord.botId || '',
+    discordModeratorRoleId: String(discord.moderatorRoleId || '').trim(),
 
     valourBotId: valour.botId || '',
     valourChannelId: required('valour.targetChannelId', valour.targetChannelId),
@@ -242,11 +243,20 @@ if (bisect.configured && config.consolealerts.discordChannelId) {
   let valourAlertsMutedUntil = 0;
   let valourAlertFailures = 0;
 
-  alertNotify = async text => {
+  alertNotify = async (text, options = {}) => {
     // `!bridger pause` silences every alert, but not chat or command replies.
     if (control.isPaused()) return;
 
-    await control.notify(text);
+    const mentionModerator = Boolean(options.moderator) && Boolean(config.discordModeratorRoleId);
+    await control.notify(
+      text,
+      mentionModerator
+        ? {
+            discordText: withModeratorMention(text, config.discordModeratorRoleId),
+            roleId: config.discordModeratorRoleId,
+          }
+        : {},
+    );
 
     if (!config.consolealerts.valourChannelId) return;
 
@@ -278,7 +288,7 @@ if (bisect.configured && config.consolealerts.discordChannelId) {
     },
     onConsoleSay: async text => {
       // Console announcements reach both chat platforms; Minecraft already has them.
-      await sendToDiscord('Minecraft', 'Console', text).catch(err => console.error('[Console] Discord failed:', err.message));
+      await sendToDiscord('Minecraft', 'Console', text, { moderator: true }).catch(err => console.error('[Console] Discord failed:', err.message));
       await sendToValour(formatForValour('Minecraft', 'Console', text)).catch(err => console.error('[Console] Valour failed:', err.message));
     },
   });
@@ -356,11 +366,22 @@ discord.on(Events.MessageCreate, async msg => {  try {
   });
 });
 
-async function sendToDiscord(source, username, message) {
+async function sendToDiscord(source, username, message, options = {}) {
   if (!discordChannel) {
     discordChannel = await discord.channels.fetch(config.discordChannelId);
   }
-  await discordChannel.send(formatForDiscord(source, username, message));
+  const formatted = formatForDiscord(source, username, message);
+  const roleId = config.discordModeratorRoleId;
+  if (options.moderator && roleId) {
+    const mentioned = withModeratorMention(formatted, roleId);
+    if (mentioned !== formatted) {
+      await discordChannel.send(mentioned, {
+        allowedMentions: { parse: ['roles'], roles: [roleId] },
+      });
+      return;
+    }
+  }
+  await discordChannel.send(formatted);
 }
 
 /** Plain line with no "[Source] user:" prefix, for system notices. */
