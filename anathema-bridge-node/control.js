@@ -65,10 +65,17 @@ function createControl({
     return channel;
   }
 
-  async function notify(text) {
+  async function notify(text, options = {}) {
     try {
       const target = await resolveChannel();
-      await target.send(text);
+      const content = options.discordText ?? text;
+      if (options.roleId) {
+        await target.send(content, {
+          allowedMentions: { parse: ['roles'], roles: [String(options.roleId)] },
+        });
+      } else {
+        await target.send(content);
+      }
     } catch (error) {
       logger.error('[Alerts] could not post:', error.message);
     }

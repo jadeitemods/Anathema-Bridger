@@ -2,7 +2,8 @@
   "discord": {
     "botToken": "",
     "botId":           "PASTE_DISCORD_BOT_ID",
-    "targetChannelId": "PASTE_DISCORD_CHANNEL_ID"
+    "targetChannelId": "PASTE_DISCORD_CHANNEL_ID",
+    "moderatorRoleId": "PASTE_DISCORD_MODERATOR_ROLE_ID"
   },
 
   "valour": {
