@@ -56,6 +56,10 @@ ones you replace; numbers and the `true`/`false` words stay as they are.
    `targetChannelId`.
 3. Invite the bot to your server using the **OAuth2 → URL Generator** page, ticking
    `bot` and `applications.commands`.
+4. Optional: to let console lines containing `@Moderator` ping a Discord role, right-click
+   the role (with Developer Mode on) and choose **Copy Role ID**. Paste that number as
+   `moderatorRoleId`. Make sure the bot is allowed to mention the role. Leave it blank to
+   disable the ping.
 
 ### 3. Fill in the `valour` section
 1. In Valour, click the gear icon to open **General Settings**, then **Developer** at the
@@ -119,7 +123,7 @@ server's console and `Mod connected.` in the bridge window.
 ## The whole config file at a glance
 | Section | What it holds |
 |---|---|
-| `discord` | bot token and the channel it posts in |
+| `discord` | bot token, the channel it posts in, and optional moderator role ID for `@Moderator` console pings |
 | `valour` | bot token, bot id, channel id and planet id |
 | `minecraft` | the server's address, used for a reachability check |
 | `hostedserver` | optional panel key and server id (alerts and controls) |
@@ -163,6 +167,13 @@ one-line summary of the bridge's own connection. A crash loop cannot flood the c
 
 Console `say` messages appear as `[Minecraft] Console: …`, so a staff member using the
 panel is visible in chat even with nobody online.
+
+Console log lines containing `@Moderator` (for example an anti-cheat warning) are
+posted to the Discord alerts channel with `@Moderator` turned into a mention of
+`discord.moderatorRoleId`, so that role pings. `say` messages containing `@Moderator`
+ping the same role in Discord chat. Set `discord.moderatorRoleId` to the role ID
+(Developer Mode → right-click the role → Copy Role ID); leave it blank to keep plain
+text. If no ping arrives, make sure the role is mentionable by the bot.
 
 ## Files sent in chat
 | What was sent | What Minecraft shows |
